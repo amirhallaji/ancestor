@@ -25,9 +25,9 @@
     "oxlint": "^1.98.0",
     "vite": "^8.4.5"
   },
-  "description": "This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.",
+  "description": "Kinship — a private, warm place to keep your family tree, with export to PNG, SVG, PDF and more.",
   "main": "vite.config.js",
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+  "keywords": ["family-tree", "genealogy", "react", "vite"],
+  "author": "Amir Hallaji",
+  "license": "MIT"
 }

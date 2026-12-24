@@ -61,3 +61,7 @@ src/
 ## Tech
 
 React 19 + Vite, `idb` for IndexedDB, `lucide-react` for icons, and locally bundled Fraunces + DM Sans fonts. No backend, no network calls at runtime.
+
+## License
+
+Released under the [MIT License](LICENSE). You're free to use, modify and share it.
