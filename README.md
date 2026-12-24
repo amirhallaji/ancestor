@@ -21,28 +21,6 @@ Build the tree of your own family â€” every grandparent, cousin and great-aunt â
 
 Everything (including photos, stored as compressed data URLs) is kept privately in your browser via IndexedDB. Nothing leaves your machine. Clearing browser site data will erase the tree, so use **Export** to keep a backup.
 
-## Project layout
-
-```
-src/
-  App.jsx                 app shell, state, search, import/export, toasts
-  index.css               all styling (warm editorial theme, responsive)
-  components/
-    FamilyTree.jsx        pan/zoom canvas, edges, cards, controls
-    PersonDetail.jsx      profile drawer with facts, story, relations
-    PersonForm.jsx        add/edit modal with photo picker and relation pickers
-    ExportDialog.jsx      format, resolution, quality and background export options
-    ConfirmDialog.jsx     confirmations for delete / unlink / import / clear
-  data/sample.js          sample family and empty state
-  lib/
-    layout.js             generation-aware tree layout engine
-    export.js             standalone SVG / raster / PDF export engine
-    treeOps.js            add / update / delete / unlink with validation
-    db.js                 IndexedDB load/save, import normalization
-    format.js             names, dates, lifespans, relationship labels
-    portraits.js          generated illustrated portraits
-```
-
 ## Tech
 
 React 19 + Vite, `idb` for IndexedDB, `lucide-react` for icons, and locally bundled Fraunces + DM Sans fonts. No backend, no network calls at runtime.
@@ -50,3 +28,10 @@ React 19 + Vite, `idb` for IndexedDB, `lucide-react` for icons, and locally bund
 ## License
 
 Released under the [MIT License](LICENSE). You're free to use, modify and share it.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev
+```
