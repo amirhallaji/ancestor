@@ -83,6 +83,9 @@ function textEl(cls, x, y, text) {
   return `<text class="${cls}" x="${num(x)}" y="${num(y)}" text-anchor="middle"${dir}>${xmlEsc(text)}</text>`
 }
 
+// Text is painted onto the canvas separately (see paintText), because some engines
+// (WebKit on iOS) will not load fonts inside an SVG image.
+
 function bytesToBase64(buf) {
   const bytes = new Uint8Array(buf)
   let binary = ''
@@ -314,6 +317,13 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
   const ribbonBox = measure.box(ribbonFont, 9.5)
   const titleBox = measure.box(titleFont, titleSize)
 
+  // Every text item is recorded so it can be painted natively onto the canvas.
+  const textItems = []
+  const addText = (text, x, base, font, size, fill, rtl, extra = '') => {
+    const box = measure.box(font, size)
+    textItems.push({ text, x, base, font, size, fill, rtl, ascent: box.ascent, descent: box.descent, extra })
+  }
+
   const defs = [
     '<filter id="card-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#2a2622" flood-opacity=".09"/></filter>',
     `<filter id="deceased" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".65"/><feColorMatrix type="matrix" values="${SEPIA_MATRIX}"/></filter>`,
@@ -389,6 +399,7 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
       if (card.initials) {
         const base = cy + (initialsBox.ascent - initialsBox.descent) / 2
         cardLayer.push(textEl(fa ? 'initials fa' : 'initials', centerX, base, card.initials))
+        addText(card.initials, centerX, base, initialsFont, 34, FALLBACK_INK, fa)
       }
     }
 
@@ -397,12 +408,14 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
       const top = y + NAME_TOP + i * NAME_LINE_H
       const base = top + (NAME_LINE_H - nameBox.ascent - nameBox.descent) / 2 + nameBox.ascent
       cardLayer.push(textEl(fa ? 'name fa' : 'name', centerX, base, line))
+      addText(line, centerX, base, nameFont, NAME_SIZE, INK, fa)
     })
 
     if (card.meta) {
       const metaText = ellipsize(measure, card.meta, metaFont, PHOTO_W)
       const base = y + META_TOP + (META_LINE_H - metaBox.ascent - metaBox.descent) / 2 + metaBox.ascent
       cardLayer.push(textEl(fa ? 'meta fa' : 'meta', centerX, base, metaText))
+      addText(metaText, centerX, base, metaFont, META_SIZE, INK_MUTED, fa)
     }
 
     if (card.ribbon) {
@@ -415,6 +428,7 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
       )
       const base = ry + 3 + (14.25 - ribbonBox.ascent - ribbonBox.descent) / 2 + ribbonBox.ascent
       cardLayer.push(textEl(fa ? 'ribbon fa' : 'ribbon', rx + ribbonW / 2, base, card.ribbon))
+      addText(card.ribbon, rx + ribbonW / 2, base, ribbonFont, 9.5, '#f4eddf', fa)
     }
   }
 
@@ -430,6 +444,7 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
     heading.push(
       `<text class="title${fa ? ' fa' : ''}" x="${num(width / 2)}" y="${num(base)}" text-anchor="middle"${dir}${style}>${xmlEsc(title)}</text>`,
     )
+    addText(title, width / 2, base, size === titleSize ? titleFont : titleFont.replace(`${titleSize}px`, `${size}px`), size, INK, isRtl(title))
   }
 
   const css = [
@@ -446,20 +461,28 @@ async function buildTreeSvg(people, lang, { background = 'paper', title = '', in
     `.title.fa{font-family:${PERSIAN_STACK};font-weight:700;font-variation-settings:normal}`,
   ].join('')
 
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">`,
-    `<title>${xmlEsc(title || 'Family tree')}</title>`,
-    `<defs><style>${css}</style>${defs.join('')}</defs>`,
-    ...layer,
-    ...cardLayer,
-    ...heading,
-    '</svg>',
-  ].join('')
+  return {
+    svg: [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">`,
+      `<title>${xmlEsc(title || 'Family tree')}</title>`,
+      `<defs><style>${css}</style>${defs.join('')}</defs>`,
+      ...layer,
+      ...cardLayer,
+      ...heading,
+      '</svg>',
+    ].join(''),
+    textItems,
+  }
 }
 
-async function rasterize(svg, width, height, scale) {
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
+// Draws the artwork with the SVG's own <text> removed, then paints text natively.
+// Painting text on the canvas avoids relying on fonts inside an SVG image, which
+// engines such as WebKit on iOS do not load (Persian text came out unshaped).
+async function rasterize(svg, textItems, width, height, scale) {
+  const art = svg.replace(/<text[\s\S]*?<\/text>/g, '')
+  const url = URL.createObjectURL(new Blob([art], { type: 'image/svg+xml;charset=utf-8' }))
+  let canvas
   try {
     const img = new Image()
     const loaded = new Promise((resolve, reject) => {
@@ -473,16 +496,32 @@ async function rasterize(svg, width, height, scale) {
     } catch {
       /* already loaded */
     }
-    const canvas = document.createElement('canvas')
+    canvas = document.createElement('canvas')
     canvas.width = Math.round(width * scale)
     canvas.height = Math.round(height * scale)
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('render')
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return canvas
   } finally {
     URL.revokeObjectURL(url)
   }
+  paintText(canvas.getContext('2d'), textItems, scale)
+  return canvas
+}
+
+function paintText(ctx, items, scale) {
+  ctx.save()
+  ctx.scale(scale, scale)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  for (const item of items) {
+    ctx.direction = item.rtl ? 'rtl' : 'ltr'
+    ctx.font = item.font
+    ctx.fillStyle = item.fill
+    if (item.extra) ctx.letterSpacing = item.extra
+    ctx.fillText(item.text, item.x, item.base)
+  }
+  ctx.restore()
 }
 
 function canvasToBlob(canvas, type, quality) {
@@ -580,7 +619,11 @@ export async function exportTree(
 ) {
   if (!people.length) throw new Error('empty')
   const cssBackground = format === 'jpeg' || format === 'pdf' ? 'paper' : background
-  const svg = await buildTreeSvg(people, lang, { background: cssBackground, title, inMemory })
+  const { svg, textItems } = await buildTreeSvg(people, lang, {
+    background: cssBackground,
+    title,
+    inMemory,
+  })
   const { width, height } = exportSize(people, Boolean(title))
 
   if (format === 'svg') {
@@ -593,7 +636,7 @@ export async function exportTree(
   }
 
   const effective = calcScale(width, height, scale)
-  const canvas = await rasterize(svg, width, height, effective)
+  const canvas = await rasterize(svg, textItems, width, height, effective)
 
   if (format === 'pdf') {
     const jpeg = await canvasToBlob(canvas, 'image/jpeg', 0.95)
