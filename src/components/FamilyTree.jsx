@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, Plus, Minus, Maximize2, Pencil } from 'lucide-react'
 import { CARD_W, CARD_H, layoutTree } from '../lib/layout.js'
-import { fullName, initials, lifespan } from '../lib/format.js'
+import { fullName, initials, lifespan, localizeNumber, personText } from '../lib/format.js'
+import { useDictionary, translate } from '../lib/i18n.js'
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 1.7
@@ -21,6 +22,8 @@ export default function FamilyTree({
   onBackgroundClick,
   banner,
 }) {
+  const { lang, t } = useDictionary()
+  const tr = (key, vars) => translate(t, key, vars)
   const stageRef = useRef(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState({ x: 0, y: 0, k: 1 })
@@ -299,7 +302,7 @@ export default function FamilyTree({
           if (!e.target.closest('.person-card')) onBackgroundClick?.()
         }}
         role="application"
-        aria-label="Interactive family tree. Drag to pan, scroll to zoom, click a person to open their details."
+        aria-label={t.canvas.aria}
       >
         <div
           className="world"
@@ -341,7 +344,7 @@ export default function FamilyTree({
             const related = relatedIds.has(person.id)
             const matched = hasQuery && matchedIds.has(person.id)
             const dimmed = hasQuery ? !matched : Boolean(selectedId) && !related
-            const life = lifespan(person)
+            const life = lifespan(person, lang)
             return (
               <div
                 key={person.id}
@@ -358,7 +361,7 @@ export default function FamilyTree({
                 style={{ left: node.x, top: node.y, width: CARD_W }}
                 role="button"
                 tabIndex={0}
-                aria-label={`${fullName(person)}${life ? `, ${life}` : ''}`}
+                aria-label={`${fullName(person, lang)}${life ? `, ${life}` : ''}`}
                 onClick={() => {
                   if (movedRef.current) return
                   onSelect(person.id)
@@ -374,16 +377,16 @@ export default function FamilyTree({
                   {person.photo ? (
                     <img src={person.photo} alt="" draggable={false} />
                   ) : (
-                    <div className="fallback">{initials(person)}</div>
+                    <div className="fallback" dir="auto">{initials(person, lang)}</div>
                   )}
-                  {person.deathDate && <span className="person-ribbon is-deceased">In memory</span>}
-                  {matched && !person.deathDate && <span className="person-ribbon">Found</span>}
+                  {person.deathDate && <span className="person-ribbon is-deceased">{t.canvas.inMemory}</span>}
+                  {matched && !person.deathDate && <span className="person-ribbon">{t.canvas.found}</span>}
                 </div>
                 <button
                   type="button"
                   className="card-mini-btn card-edit-btn"
-                  title="Edit person"
-                  aria-label={`Edit ${fullName(person)}`}
+                  title={t.editDetails}
+                  aria-label={tr('canvas.edit', { name: fullName(person, lang) })}
                   onClick={(e) => {
                     e.stopPropagation()
                     onEdit(person.id)
@@ -391,8 +394,8 @@ export default function FamilyTree({
                 >
                   <Pencil size={13} />
                 </button>
-                <p className="person-name">{fullName(person)}</p>
-                <p className="person-meta">{life || person.occupation || '—'}</p>
+                <p className="person-name" dir="auto">{fullName(person, lang)}</p>
+                <p className="person-meta" dir="auto">{life || personText(person, 'occupation', lang) || '—'}</p>
               </div>
             )
           })}
@@ -400,8 +403,8 @@ export default function FamilyTree({
 
         {showHint && !banner && (
           <div className="hint-pill" onClick={(e) => e.stopPropagation()}>
-            <span>Drag to pan · scroll to zoom · click a person to open</span>
-            <button type="button" className="hint-close" onClick={dismissHint} aria-label="Dismiss tip">
+            <span>{t.canvas.hint}</span>
+            <button type="button" className="hint-close" onClick={dismissHint} aria-label={t.canvas.dismissHint}>
               <X size={13} />
             </button>
           </div>
@@ -409,14 +412,14 @@ export default function FamilyTree({
       </div>
 
       <div className="canvas-tools" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="tool-btn" onClick={() => zoomBy(1.2)} title="Zoom in" aria-label="Zoom in">
+        <button type="button" className="tool-btn" onClick={() => zoomBy(1.2)} title={t.canvas.zoomIn} aria-label={t.canvas.zoomIn}>
           <Plus size={18} />
         </button>
-        <button type="button" className="tool-btn" onClick={() => zoomBy(1 / 1.2)} title="Zoom out" aria-label="Zoom out">
+        <button type="button" className="tool-btn" onClick={() => zoomBy(1 / 1.2)} title={t.canvas.zoomOut} aria-label={t.canvas.zoomOut}>
           <Minus size={18} />
         </button>
         <div className="tool-sep" />
-        <button type="button" className="tool-btn" onClick={() => fitView(true)} title="Fit tree to screen" aria-label="Fit tree to screen">
+        <button type="button" className="tool-btn" onClick={() => fitView(true)} title={t.canvas.fit} aria-label={t.canvas.fit}>
           <Maximize2 size={17} />
         </button>
       </div>
@@ -424,7 +427,7 @@ export default function FamilyTree({
       <div className="zoom-badge" aria-hidden="true">
         <strong>{Math.round(view.k * 100)}%</strong>
         <span>
-          {people.length} {people.length === 1 ? 'person' : 'people'}
+          {people.length === 1 ? t.badge.onePerson : tr('badge.people', { count: localizeNumber(people.length, lang) })}
         </span>
       </div>
     </>

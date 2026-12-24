@@ -1,8 +1,12 @@
 import { PORTRAITS, portraitFor } from '../lib/portraits.js'
+import { SAMPLE_FA, SAMPLE_NAMES, EMPTY_NAMES } from './sampleFa.js'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 const id = (slug) => `p-${slug}`
+
+const META_SAMPLE = SAMPLE_NAMES
+const META_EMPTY = EMPTY_NAMES
 
 const people = [
   {
@@ -191,9 +195,10 @@ const people = [
 ]
 
 export function createSampleState() {
-  return { version: SCHEMA_VERSION, people, meta: { familyName: 'The Whitmore family' } }
+  const translated = people.map((p) => ({ ...SAMPLE_FA[p.id], ...p }))
+  return { version: SCHEMA_VERSION, people: translated, meta: META_SAMPLE }
 }
 
 export function emptyState() {
-  return { version: SCHEMA_VERSION, people: [], meta: { familyName: 'Our family' } }
+  return { version: SCHEMA_VERSION, people: [], meta: META_EMPTY }
 }

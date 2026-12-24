@@ -9,19 +9,29 @@ import {
   HeartHandshake,
   Baby,
 } from 'lucide-react'
-import { fullName, initials } from '../lib/format.js'
+import { fullName, initials, isPersian } from '../lib/format.js'
 import { portraitFor } from '../lib/portraits.js'
+import { useDictionary, translate } from '../lib/i18n.js'
 
 const MAX_DIM = 640
+
+const TEXT_FIELDS = ['firstName', 'lastName', 'birthPlace', 'occupation', 'bio']
+
+function photoErrorKey(err) {
+  const message = String(err?.message || '')
+  if (message === 'not-image') return 'notImage'
+  if (message === 'too-large') return 'tooLarge'
+  return 'unreadable'
+}
 
 function readPhoto(file) {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
-      reject(new Error('That file is not an image. Please choose a JPG, PNG or WebP.'))
+      reject(new Error('not-image'))
       return
     }
     if (file.size > 15 * 1024 * 1024) {
-      reject(new Error('That image is larger than 15 MB. Please choose a smaller one.'))
+      reject(new Error('too-large'))
       return
     }
     const url = URL.createObjectURL(file)
@@ -42,34 +52,39 @@ function readPhoto(file) {
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)
-      reject(new Error('We couldn’t read that image. Please try another file.'))
+      reject(new Error('unreadable'))
     }
     img.src = url
   })
 }
 
 function emptyFields(initial) {
+  const out = {}
+  for (const key of TEXT_FIELDS) {
+    out[key] = initial?.[key] || ''
+    out[`${key}Fa`] = initial?.[`${key}Fa`] || ''
+  }
   return {
-    firstName: initial?.firstName || '',
-    lastName: initial?.lastName || '',
+    ...out,
     gender: initial?.gender || '',
     birthDate: initial?.birthDate || '',
     deathDate: initial?.deathDate || '',
-    birthPlace: initial?.birthPlace || '',
-    occupation: initial?.occupation || '',
     photo: initial?.photo || '',
-    bio: initial?.bio || '',
   }
 }
 
-function RelPicker({ label, hint, icon, options, value, onChange, emptyText, limit }) {
+function RelPicker({ labelKey, hintKey, icon, options, value, onChange, emptyKey, limit, lang, t }) {
+  const { lang: activeLang, t: dict } = useDictionary()
+  const language = lang ?? activeLang
+  const text = t ?? dict
   const available = options.filter((o) => !value.includes(o.id))
+  const full = limit && value.length >= limit
   return (
     <div className="field full">
       <label>
-        {icon} {label}
+        {icon} {text.form[labelKey]}
       </label>
-      {hint && <span className="rel-hint">{hint}</span>}
+      {hintKey && <span className="rel-hint">{text.form[hintKey]}</span>}
       {value.length > 0 && (
         <div className="rel-chips">
           {value.map((id) => {
@@ -80,12 +95,14 @@ function RelPicker({ label, hint, icon, options, value, onChange, emptyText, lim
                 {p.photo ? (
                   <img src={p.photo} alt="" />
                 ) : (
-                  <span className="chip-fallback">{initials(p)}</span>
+                  <span className="chip-fallback" dir="auto">
+                    {initials(p, language)}
+                  </span>
                 )}
-                <span>{fullName(p)}</span>
+                <span dir="auto">{fullName(p, language)}</span>
                 <button
                   type="button"
-                  aria-label={`Remove ${fullName(p)}`}
+                  aria-label={translate(text, 'form.remove', { name: fullName(p, language) })}
                   onClick={() => onChange(value.filter((x) => x !== id))}
                 >
                   <X size={12} />
@@ -95,7 +112,7 @@ function RelPicker({ label, hint, icon, options, value, onChange, emptyText, lim
           })}
         </div>
       )}
-      {available.length > 0 && (!limit || value.length < limit) ? (
+      {available.length > 0 && !full ? (
         <select
           className="select rel-select"
           value=""
@@ -103,21 +120,19 @@ function RelPicker({ label, hint, icon, options, value, onChange, emptyText, lim
             if (e.target.value) onChange([...value, e.target.value])
           }}
         >
-          <option value="">{emptyText}</option>
+          <option value="">{text.form[emptyKey]}</option>
           {available
             .slice()
-            .sort((a, b) => fullName(a).localeCompare(fullName(b)))
+            .sort((a, b) => fullName(a, language).localeCompare(fullName(b, language), isPersian(language) ? 'fa' : 'en'))
             .map((o) => (
               <option key={o.id} value={o.id}>
-                {fullName(o)}
+                {fullName(o, language)}
                 {o.birthDate ? ` · ${o.birthDate.slice(0, 4)}` : ''}
               </option>
             ))}
         </select>
       ) : (
-        <p className="rel-none">
-          {limit && value.length >= limit ? 'Both parents are already linked.' : 'No one else is in the tree yet.'}
-        </p>
+        <p className="rel-none">{full ? text.form.parentsFull : text.form.noPeople}</p>
       )}
     </div>
   )
@@ -132,6 +147,7 @@ export default function PersonForm({
   onSubmit,
   onClose,
 }) {
+  const { lang, t } = useDictionary()
   const [fields, setFields] = useState(() => emptyFields(person))
   const [rels, setRels] = useState(() => ({
     parentIds: initialRels?.parentIds || [],
@@ -139,11 +155,11 @@ export default function PersonForm({
     childIds: initialRels?.childIds || [],
   }))
   const [error, setError] = useState('')
+  const [errorKey, setErrorKey] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
-  const [photoError, setPhotoError] = useState('')
+  const [photoErrorKeyState, setPhotoErrorKeyState] = useState('')
   const fileRef = useRef(null)
   const firstRef = useRef(null)
-  const dialogRef = useRef(null)
 
   const editingId = person?.id || null
   const options = people.filter((p) => p.id !== editingId)
@@ -167,39 +183,40 @@ export default function PersonForm({
 
   const set = (key, value) => {
     setFields((f) => ({ ...f, [key]: value }))
+    if (errorKey) setErrorKey('')
     if (error) setError('')
   }
 
   const handleFile = async (file) => {
     if (!file) return
-    setPhotoError('')
+    setPhotoErrorKeyState('')
     setPhotoBusy(true)
     try {
       const data = await readPhoto(file)
       setFields((f) => ({ ...f, photo: data }))
     } catch (err) {
-      setPhotoError(err.message)
+      setPhotoErrorKeyState(photoErrorKey(err))
     } finally {
       setPhotoBusy(false)
     }
   }
 
   const generatePortrait = () => {
-    const name = `${fields.firstName} ${fields.lastName}`.trim() || 'Portrait'
+    const name = fullName(fields, lang) || 'Portrait'
     const variant = fields.gender === 'female' ? 1 : fields.gender === 'male' ? 0 : 2
     setFields((f) => ({ ...f, photo: portraitFor(name, Math.floor(Math.random() * 40), variant) }))
-    setPhotoError('')
+    setPhotoErrorKeyState('')
   }
 
   const submit = (e) => {
     e.preventDefault()
-    if (!fields.firstName.trim() && !fields.lastName.trim()) {
-      setError('Please give this person a name — at least a first name.')
+    if (!fields.firstName.trim() && !fields.lastName.trim() && !fields.firstNameFa.trim() && !fields.lastNameFa.trim()) {
+      setErrorKey('nameRequired')
       firstRef.current?.focus()
       return
     }
     if (fields.birthDate && fields.deathDate && fields.deathDate < fields.birthDate) {
-      setError('The date of passing can’t be earlier than the date of birth.')
+      setErrorKey('deathBeforeBirth')
       return
     }
     if (fields.birthDate) {
@@ -207,12 +224,14 @@ export default function PersonForm({
       const m = String(d.getMonth() + 1).padStart(2, '0')
       const day = String(d.getDate()).padStart(2, '0')
       if (fields.birthDate > `${d.getFullYear()}-${m}-${day}`) {
-        setError('The date of birth can’t be in the future.')
+        setErrorKey('birthInFuture')
         return
       }
     }
     onSubmit(fields, isEdit ? rels : { parents: rels.parentIds, spouses: rels.spouseIds, children: rels.childIds })
   }
+
+  const errorText = errorKey ? t.form[errorKey] : error
 
   return (
     <div
@@ -222,7 +241,6 @@ export default function PersonForm({
       }}
     >
       <form
-        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"
@@ -232,38 +250,38 @@ export default function PersonForm({
       >
         <div className="modal-head">
           <div className="modal-title-wrap">
-            <p className="modal-kicker">{isEdit ? 'Edit person' : 'New person'}</p>
-            <h2 id="person-form-title" className="modal-title">
-              {isEdit ? fullName(person) : 'Add someone to the family'}
+            <p className="modal-kicker">{isEdit ? t.form.editKicker : t.form.addKicker}</p>
+            <h2 id="person-form-title" className="modal-title" dir="auto">
+              {isEdit ? fullName(person, lang) : t.form.addTitle}
             </h2>
             {!isEdit && relationHint && <p className="modal-sub">{relationHint}</p>}
           </div>
-          <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={t.common.close}>
             <X size={18} />
           </button>
         </div>
 
         <div className="modal-body">
-          {error && (
+          {errorText && (
             <div className="form-error" role="alert">
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{error}</span>
+              <span>{errorText}</span>
             </div>
           )}
 
           <div className="form-top">
-            <label className="photo-picker" title="Upload a photo">
+            <label className="photo-picker" title={t.form.addPhoto}>
               {fields.photo ? (
-                <img src={fields.photo} alt="Portrait preview" />
+                <img src={fields.photo} alt={t.form.portraitPreview} />
               ) : (
                 <span className="ph-empty">
                   {photoBusy ? <span className="spinner" /> : <Camera size={22} />}
-                  {photoBusy ? 'Reading…' : 'Add photo'}
+                  {photoBusy ? t.form.reading : t.form.addPhoto}
                 </span>
               )}
               {fields.photo && (
                 <span className="ph-overlay">
-                  <Camera size={12} /> Change
+                  <Camera size={12} /> {t.form.change}
                 </span>
               )}
               <input
@@ -277,10 +295,8 @@ export default function PersonForm({
               />
             </label>
             <div className="photo-side">
-              <p className="photo-side-title">Portrait</p>
-              <p className="photo-side-text">
-                Upload a photo from your device — it’s resized and stored privately in this browser.
-              </p>
+              <p className="photo-side-title">{t.form.portrait}</p>
+              <p className="photo-side-text">{t.form.portraitHint}</p>
               <div className="photo-side-actions">
                 <button
                   type="button"
@@ -288,10 +304,10 @@ export default function PersonForm({
                   onClick={() => fileRef.current?.click()}
                   disabled={photoBusy}
                 >
-                  <Camera size={14} /> Upload
+                  <Camera size={14} /> {t.form.upload}
                 </button>
                 <button type="button" className="btn btn-soft btn-sm" onClick={generatePortrait}>
-                  <Sparkles size={14} /> {fields.photo ? 'New illustrated' : 'Illustrated'}
+                  <Sparkles size={14} /> {fields.photo ? t.form.newIllustrated : t.form.illustrated}
                 </button>
                 {fields.photo && (
                   <button
@@ -299,67 +315,118 @@ export default function PersonForm({
                     className="btn btn-danger-soft btn-sm"
                     onClick={() => setFields((f) => ({ ...f, photo: '' }))}
                   >
-                    <ImageOff size={14} /> Remove
+                    <ImageOff size={14} /> {t.form.removePhoto}
                   </button>
                 )}
               </div>
-              {photoError && <p className="field-error" style={{ marginTop: 8 }}>{photoError}</p>}
+              {photoErrorKeyState && (
+                <p className="field-error" style={{ marginTop: 8 }}>
+                  {t.form[photoErrorKeyState]}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="field-grid">
-            <div className="field">
-              <label htmlFor="pf-first">First name</label>
+            <div className="field full">
+              <label htmlFor="pf-first">
+                {t.form.firstName} <span className="lang-tag">EN</span>
+              </label>
               <input
                 id="pf-first"
                 ref={firstRef}
                 className="input"
+                dir="auto"
                 value={fields.firstName}
                 onChange={(e) => set('firstName', e.target.value)}
-                placeholder="e.g. Eleanor"
                 autoComplete="off"
               />
             </div>
-            <div className="field">
-              <label htmlFor="pf-last">Last name</label>
+            <div className="field full">
+              <label htmlFor="pf-last">
+                {t.form.lastName} <span className="lang-tag">EN</span>
+              </label>
               <input
                 id="pf-last"
                 className="input"
+                dir="auto"
                 value={fields.lastName}
                 onChange={(e) => set('lastName', e.target.value)}
-                placeholder="e.g. Whitmore"
+                autoComplete="off"
+              />
+            </div>
+            <div className="field full">
+              <label htmlFor="pf-first-fa">
+                {t.form.firstName} <span className="lang-tag">فا</span>
+              </label>
+              <input
+                id="pf-first-fa"
+                className="input"
+                dir="rtl"
+                lang="fa"
+                value={fields.firstNameFa}
+                onChange={(e) => set('firstNameFa', e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="field full">
+              <label htmlFor="pf-last-fa">
+                {t.form.lastName} <span className="lang-tag">فا</span>
+              </label>
+              <input
+                id="pf-last-fa"
+                className="input"
+                dir="rtl"
+                lang="fa"
+                value={fields.lastNameFa}
+                onChange={(e) => set('lastNameFa', e.target.value)}
                 autoComplete="off"
               />
             </div>
             <div className="field">
-              <label htmlFor="pf-gender">Gender</label>
+              <label htmlFor="pf-gender">{t.form.gender}</label>
               <select
                 id="pf-gender"
                 className="select"
                 value={fields.gender}
                 onChange={(e) => set('gender', e.target.value)}
               >
-                <option value="">Prefer not to say</option>
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-                <option value="other">Other</option>
+                <option value="">{t.form.unspecified}</option>
+                <option value="female">{t.form.female}</option>
+                <option value="male">{t.form.male}</option>
+                <option value="other">{t.form.other}</option>
               </select>
             </div>
             <div className="field">
               <label htmlFor="pf-occupation">
-                Occupation <span className="optional">· optional</span>
+                {t.form.occupation} <span className="optional">· {t.form.optional}</span>{' '}
+                <span className="lang-tag">EN</span>
               </label>
               <input
                 id="pf-occupation"
                 className="input"
+                dir="auto"
                 value={fields.occupation}
                 onChange={(e) => set('occupation', e.target.value)}
-                placeholder="e.g. Botanist"
                 autoComplete="off"
               />
             </div>
             <div className="field">
-              <label htmlFor="pf-birth">Date of birth</label>
+              <label htmlFor="pf-occupation-fa">
+                {t.form.occupation} <span className="lang-tag">فا</span>
+              </label>
+              <input
+                id="pf-occupation-fa"
+                className="input"
+                dir="rtl"
+                lang="fa"
+                value={fields.occupationFa}
+                onChange={(e) => set('occupationFa', e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pf-birth">{t.form.birthDate}</label>
               <input
                 id="pf-birth"
                 className="input"
@@ -370,7 +437,7 @@ export default function PersonForm({
             </div>
             <div className="field">
               <label htmlFor="pf-death">
-                Date of passing <span className="optional">· if applicable</span>
+                {t.form.deathDate} <span className="optional">· {t.form.ifApplicable}</span>
               </label>
               <input
                 id="pf-death"
@@ -382,82 +449,108 @@ export default function PersonForm({
             </div>
             <div className="field full">
               <label htmlFor="pf-place">
-                Place of birth <span className="optional">· optional</span>
+                {t.form.birthPlace} <span className="optional">· {t.form.optional}</span>{' '}
+                <span className="lang-tag">EN</span>
               </label>
               <input
                 id="pf-place"
                 className="input"
+                dir="auto"
                 value={fields.birthPlace}
                 onChange={(e) => set('birthPlace', e.target.value)}
-                placeholder="e.g. Bath, England"
+                autoComplete="off"
+              />
+            </div>
+            <div className="field full">
+              <label htmlFor="pf-place-fa">
+                {t.form.birthPlace} <span className="lang-tag">فا</span>
+              </label>
+              <input
+                id="pf-place-fa"
+                className="input"
+                dir="rtl"
+                lang="fa"
+                value={fields.birthPlaceFa}
+                onChange={(e) => set('birthPlaceFa', e.target.value)}
                 autoComplete="off"
               />
             </div>
             <div className="field full">
               <label htmlFor="pf-bio">
-                A short story <span className="optional">· optional</span>
+                {t.form.bio} <span className="optional">· {t.form.optional}</span>{' '}
+                <span className="lang-tag">EN</span>
               </label>
               <textarea
                 id="pf-bio"
                 className="textarea"
+                dir="auto"
                 value={fields.bio}
                 onChange={(e) => set('bio', e.target.value)}
-                placeholder="A memory, a habit, something they were known for…"
+                rows={3}
+              />
+            </div>
+            <div className="field full">
+              <label htmlFor="pf-bio-fa">
+                {t.form.bio} <span className="lang-tag">فا</span>
+              </label>
+              <textarea
+                id="pf-bio-fa"
+                className="textarea"
+                dir="rtl"
+                lang="fa"
+                value={fields.bioFa}
+                onChange={(e) => set('bioFa', e.target.value)}
                 rows={3}
               />
             </div>
           </div>
 
           <div className="form-section-title">
-            <span>Family ties</span>
-            <small>{isEdit ? 'Changes update both people automatically' : 'Link this person to the tree'}</small>
+            <span>{t.form.familyTies}</span>
+            <small>{isEdit ? t.form.editTiesHint : t.form.addTiesHint}</small>
           </div>
 
           <div className="field-grid">
             <RelPicker
-              label="Parents"
+              labelKey="parents"
+              hintKey="parentsHint"
               icon={<UserRound size={13} />}
               options={options}
               value={rels.parentIds}
               limit={2}
               onChange={(v) => setRels((r) => ({ ...r, parentIds: v }))}
-              emptyText="Choose a parent…"
-              hint="Up to two parents. Siblings are recognised automatically when they share a parent."
+              emptyKey="pickParent"
             />
             <RelPicker
-              label="Spouse or partner"
+              labelKey="spouse"
               icon={<HeartHandshake size={13} />}
               options={options}
               value={rels.spouseIds}
               onChange={(v) => setRels((r) => ({ ...r, spouseIds: v }))}
-              emptyText="Choose a spouse or partner…"
+              emptyKey="pickSpouse"
             />
             <RelPicker
-              label="Children"
+              labelKey="children"
+              hintKey="childrenHint"
               icon={<Baby size={13} />}
               options={options}
               value={rels.childIds}
               onChange={(v) => setRels((r) => ({ ...r, childIds: v }))}
-              emptyText="Choose a child…"
-              hint="Only add children who already exist in the tree — or save, then add a new child from their profile."
+              emptyKey="pickChild"
             />
           </div>
         </div>
 
         <div className="modal-foot">
-          <span className="foot-note">
-            {isEdit ? 'Your changes are saved locally.' : 'You can add more details any time.'}
-          </span>
+          <span className="foot-note">{isEdit ? t.savedLocally : t.moreLater}</span>
           <button type="button" className="btn btn-soft" onClick={onClose}>
-            Cancel
+            {t.form.cancel}
           </button>
           <button type="submit" className="btn btn-primary" disabled={photoBusy}>
-            {isEdit ? 'Save changes' : 'Add to family'}
+            {isEdit ? t.form.saveChanges : t.form.addToFamily}
           </button>
         </div>
       </form>
     </div>
   )
 }
-
-

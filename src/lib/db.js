@@ -33,15 +33,20 @@ export function normalizeState(raw) {
     seen.add(pid)
     people.push({
       id: pid,
-      firstName: str(p.firstName) || str(p.name) || 'Unnamed',
+      firstName: str(p.firstName) || str(p.name),
       lastName: str(p.lastName),
+      firstNameFa: str(p.firstNameFa),
+      lastNameFa: str(p.lastNameFa),
       gender: ['male', 'female', 'other'].includes(p.gender) ? p.gender : '',
       birthDate: validDate(p.birthDate),
       deathDate: validDate(p.deathDate),
       birthPlace: str(p.birthPlace),
+      birthPlaceFa: str(p.birthPlaceFa),
       occupation: str(p.occupation),
+      occupationFa: str(p.occupationFa),
       photo: typeof p.photo === 'string' ? p.photo : '',
       bio: str(p.bio),
+      bioFa: str(p.bioFa),
       parentIds: [],
       spouseIds: [],
     })
@@ -65,7 +70,10 @@ export function normalizeState(raw) {
   return {
     version: SCHEMA_VERSION,
     people,
-    meta: { familyName: str(raw.meta?.familyName) || 'Our family' },
+    meta: {
+      familyName: str(raw.meta?.familyName),
+      familyNameFa: str(raw.meta?.familyNameFa),
+    },
   }
 }
 

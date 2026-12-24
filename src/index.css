@@ -26,6 +26,7 @@
   --radius-lg: 24px;
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --font-body: 'DM Sans Variable', 'Avenir Next', system-ui, -apple-system, sans-serif;
+  --font-persian: 'Vazirmatn', 'DM Sans Variable', 'Vazir', Tahoma, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1836,4 +1837,175 @@ img {
 .person-card:focus-within .card-edit-btn {
   opacity: 1;
   transform: none;
+}
+
+[dir='rtl'] body,
+html[dir='rtl'] body {
+  font-family: var(--font-persian);
+}
+
+html[dir='rtl'] {
+  --font-body: var(--font-persian);
+}
+
+html[dir='rtl'] body {
+  font-family: var(--font-persian);
+  letter-spacing: 0;
+}
+
+html[dir='rtl'] .person-name,
+html[dir='rtl'] .drawer-name,
+html[dir='rtl'] .story {
+  font-family: var(--font-persian);
+  font-variation-settings: normal;
+  font-style: normal;
+}
+
+html[dir='rtl'] .brand-title {
+  font-family: var(--font-persian);
+  font-variation-settings: normal;
+  font-weight: 700;
+}
+
+html[dir='rtl'] .modal-title,
+html[dir='rtl'] .empty-title {
+  font-family: var(--font-persian);
+  font-variation-settings: normal;
+  font-weight: 700;
+}
+
+html[dir='rtl'] .lang-btn {
+  unicode-bidi: isolate;
+}
+
+.lang-btn {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lang-text {
+  font-family: var(--font-persian);
+  font-size: 14px;
+  line-height: 1;
+}
+
+html[dir='ltr'] .lang-text {
+  font-family: var(--font-persian);
+  font-size: 15px;
+}
+
+.lang-tag {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  vertical-align: 1px;
+  unicode-bidi: isolate;
+}
+
+html[dir='rtl'] input.input,
+html[dir='rtl'] textarea.textarea {
+  font-family: var(--font-persian);
+}
+
+html[dir='rtl'] input[dir='ltr'],
+html[dir='rtl'] input[dir='auto']:placeholder-shown {
+  text-align: right;
+}
+
+html[dir='rtl'] .card-edit-btn svg,
+html[dir='rtl'] .rel-unlink svg {
+  transform: scaleX(-1);
+}
+
+html[dir='rtl'] .person-ribbon {
+  left: auto;
+  right: 6px;
+}
+
+html[dir='rtl'] .card-edit-btn {
+  right: auto;
+  left: 12px;
+}
+
+html[dir='rtl'] .drawer-close {
+  right: auto;
+  left: 16px;
+}
+
+html[dir='rtl'] .search-wrap .search-icon {
+  left: auto;
+  right: 13px;
+}
+
+html[dir='rtl'] .search-clear {
+  right: auto;
+  left: 8px;
+}
+
+html[dir='rtl'] .search-input {
+  padding: 0 38px 0 36px;
+}
+
+html[dir='rtl'] .select {
+  background-position: left 12px center;
+  padding-right: 12px;
+  padding-left: 34px;
+}
+
+html[dir='rtl'] .canvas-tools {
+  right: auto;
+  left: 20px;
+}
+
+html[dir='rtl'] .zoom-badge {
+  left: auto;
+  right: 20px;
+}
+
+
+html[dir='rtl'] .rel-row,
+html[dir='rtl'] .drawer-hero-row,
+html[dir='rtl'] .drawer-footer,
+html[dir='rtl'] .topbar-actions,
+html[dir='rtl'] .topbar,
+html[dir='rtl'] .brand,
+html[dir='rtl'] .modal-foot,
+html[dir='rtl'] .form-top,
+html[dir='rtl'] .field,
+html[dir='rtl'] .rel-group-title {
+  text-align: right;
+}
+
+html[dir='rtl'] .drawer {
+  border-left: 0;
+  border-right: 1px solid var(--line);
+  animation-name: slideInLeft;
+}
+
+html[dir='rtl'] .drawer-scrim {
+  direction: rtl;
+}
+
+html[dir='rtl'] .search-wrap {
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+html[dir='rtl'] .topbar-actions {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
 }

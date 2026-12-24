@@ -19,11 +19,22 @@ import PersonForm from './components/PersonForm.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import { loadState, saveState, normalizeState, emptyState, createSampleState } from './lib/db.js'
 import { addPerson, updatePerson, deletePerson, unlink, effectiveRels } from './lib/treeOps.js'
-import { fullName, initials, lifespan, relatedTo, relationLabel } from './lib/format.js'
+import { fullName, initials, lifespan, relatedTo, relationLabel, localizeNumber, personText } from './lib/format.js'
+import { LanguageContext, useDictionary, useLanguage, translate } from './lib/i18n.js'
 
 let toastSeq = 0
 
 export default function App() {
+  const language = useLanguage()
+  return (
+    <LanguageContext.Provider value={language}>
+      <Shell />
+    </LanguageContext.Provider>
+  )
+}
+
+function Shell() {
+  const { lang, isFa, t, setLang } = useDictionary()
   const [state, setState] = useState(null)
   const [firstRun, setFirstRun] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -80,9 +91,14 @@ export default function App() {
       const hay = [
         p.firstName,
         p.lastName,
+        p.firstNameFa,
+        p.lastNameFa,
         p.birthPlace,
         p.occupation,
+        p.birthPlaceFa,
+        p.occupationFa,
         p.bio,
+        p.bioFa,
         p.birthDate,
         p.deathDate,
       ]
@@ -106,21 +122,32 @@ export default function App() {
     setForm({ mode: 'edit', person: p, initialRels: rels })
   }
 
+  const tr = (key, vars) => translate(t, key, vars)
+
+  const listLinks = (groups) => {
+    const out = []
+    if (groups.parents.length) out.push(tr(groups.parents.length === 1 ? 'links.parents_one' : 'links.parents', { count: localizeNumber(groups.parents.length, lang) }))
+    if (groups.spouses.length) out.push(tr(groups.spouses.length === 1 ? 'links.spouses_one' : 'links.spouses', { count: localizeNumber(groups.spouses.length, lang) }))
+    if (groups.children.length) out.push(tr(groups.children.length === 1 ? 'links.children_one' : 'links.children', { count: localizeNumber(groups.children.length, lang) }))
+    return out
+  }
+
   const openAddRelative = (personId, group) => {
     const p = stateRef.current.people.find((x) => x.id === personId)
     if (!p) return
     const initialRels = { parentIds: [], spouseIds: [], childIds: [] }
+    const name = fullName(p, lang)
     let relationHint = ''
     if (group === 'parents') {
       initialRels.childIds = [p.id]
-      relationHint = `New parent of ${fullName(p)}.`
+      relationHint = tr('form.newParentOf', { name })
     } else if (group === 'spouses') {
       initialRels.spouseIds = [p.id]
-      relationHint = `New spouse or partner of ${fullName(p)}.`
+      relationHint = tr('form.newSpouseOf', { name })
     } else if (group === 'children') {
       initialRels.parentIds = [p.id]
       if (p.spouseIds.length === 1) initialRels.parentIds.push(p.spouseIds[0])
-      relationHint = `New child of ${fullName(p)}${p.spouseIds.length === 1 ? ' and their spouse' : ''}.`
+      relationHint = tr('form.newChildOf', { name, andSpouse: p.spouseIds.length === 1 ? t.form.andSpouse : '' })
     }
     setForm({ mode: 'add', initialRels, relationHint })
   }
@@ -130,48 +157,39 @@ export default function App() {
     if (form?.mode === 'edit') {
       const res = updatePerson(current, form.person.id, fields, relsOrLinks)
       if (res.error) {
-        pushToast(res.error, { type: 'error' })
+        pushToast(t.loop, { type: 'error' })
         return
       }
       setForm(null)
-      commit(res.state, 'Changes saved')
+      commit(res.state, t.messages.saved)
     } else {
       const res = addPerson(current, fields, relsOrLinks)
+      const created = res.state.people.find((x) => x.id === res.id)
       setForm(null)
       setSelectedId(res.id)
-      commit(res.state, `${fullName({ ...fields, id: res.id }) || 'New person'} added to the family`)
+      commit(res.state, tr('messages.added', { name: fullName(created, lang) }))
     }
   }
 
   const requestDelete = (person) => {
     const groups = relatedTo(person, people)
-    const links = [
-      groups.parents.length && `${groups.parents.length} parent${groups.parents.length > 1 ? 's' : ''}`,
-      groups.spouses.length && `${groups.spouses.length} spouse${groups.spouses.length > 1 ? 's' : ''}`,
-      groups.children.length && `${groups.children.length} child${groups.children.length > 1 ? 'ren' : ''}`,
-    ].filter(Boolean)
+    const name = fullName(person, lang)
+    const links = listLinks(groups).join(isFa ? '، ' : ', ')
     setConfirm({
-      kicker: 'Remove person',
-      title: `Remove ${fullName(person)}?`,
+      kicker: t.confirm.removeKicker,
+      title: tr('confirm.removeTitle', { name }),
       body: (
         <>
-          <p style={{ margin: 0 }}>
-            <strong>{fullName(person)}</strong> will be removed from the tree. This can’t be undone.
-          </p>
-          {links.length > 0 && (
-            <div className="confirm-list">
-              Their links to {links.join(', ')} will also be cleared. The other people stay in the tree.
-            </div>
-          )}
+          <p style={{ margin: 0 }}>{tr('confirm.removeBody', { name })}</p>
+          {links && <div className="confirm-list">{tr('confirm.removeLinks', { links })}</div>}
         </>
       ),
-      confirmLabel: 'Remove person',
+      confirmLabel: t.confirm.removePerson,
       danger: true,
       onConfirm: () => {
-        const name = fullName(person)
         setConfirm(null)
         setSelectedId((cur) => (cur === person.id ? null : cur))
-        commit(deletePerson(stateRef.current, person.id), `${name} was removed`)
+        commit(deletePerson(stateRef.current, person.id), tr('messages.removed', { name }))
       },
     })
   }
@@ -180,20 +198,15 @@ export default function App() {
     const person = stateRef.current.people.find((p) => p.id === personId)
     const other = stateRef.current.people.find((p) => p.id === otherId)
     if (!person || !other) return
-    const label = relationLabel(person, other).toLowerCase()
     setConfirm({
-      kicker: 'Remove link',
-      title: `Unlink ${fullName(person)} and ${fullName(other)}?`,
-      body: (
-        <p style={{ margin: 0 }}>
-          This removes the {label} link between them. Both people stay in the tree.
-        </p>
-      ),
-      confirmLabel: 'Remove link',
+      kicker: t.confirm.unlinkKicker,
+      title: tr('confirm.unlinkTitle', { a: fullName(person, lang), b: fullName(other, lang) }),
+      body: <p style={{ margin: 0 }}>{tr('confirm.unlinkBody', { role: relationLabel(person, other, lang, t) })}</p>,
+      confirmLabel: t.confirm.removeLink,
       danger: true,
       onConfirm: () => {
         setConfirm(null)
-        commit(unlink(stateRef.current, personId, otherId, group), 'Link removed')
+        commit(unlink(stateRef.current, personId, otherId, group), t.messages.linkRemoved)
       },
     })
   }
@@ -210,9 +223,9 @@ export default function App() {
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      pushToast('Family tree exported as JSON')
+      pushToast(t.messages.exported)
     } catch {
-      pushToast('Couldn’t export the tree', { type: 'error' })
+      pushToast(t.messages.exportFailed, { type: 'error' })
     }
   }
 
@@ -223,26 +236,25 @@ export default function App() {
       const raw = JSON.parse(text)
       const normalized = normalizeState(raw)
       if (!normalized) throw new Error('bad shape')
+      const count = normalized.people.length
       setConfirm({
-        kicker: 'Import family tree',
-        title: 'Replace the current tree?',
+        kicker: t.confirm.importKicker,
+        title: t.confirm.importTitle,
         body: (
           <p style={{ margin: 0 }}>
-            This file contains <strong>{normalized.people.length}</strong>{' '}
-            {normalized.people.length === 1 ? 'person' : 'people'}. Importing replaces the tree
-            currently saved in this browser.
+            {count === 1 ? t.confirm.importBodyOne : tr('confirm.importBody', { count: localizeNumber(count, lang) })}
           </p>
         ),
-        confirmLabel: 'Import and replace',
+        confirmLabel: t.confirm.importConfirm,
         onConfirm: () => {
           setConfirm(null)
           setSelectedId(null)
           setQuery('')
-          commit(normalized, `Imported ${normalized.people.length} ${normalized.people.length === 1 ? 'person' : 'people'}`)
+          commit(normalized, tr('messages.imported', { count: localizeNumber(count, lang) }))
         },
       })
     } catch {
-      pushToast('That file doesn’t look like a Kinship export.', { type: 'error' })
+      pushToast(t.messages.badImport, { type: 'error' })
     }
   }
 
@@ -252,18 +264,14 @@ export default function App() {
       setSelectedId(null)
       setQuery('')
       setFirstRun(false)
-      commit(createSampleState(), 'Sample family loaded')
+      commit(createSampleState(), t.messages.sampleLoaded)
     }
     if (people.length) {
       setConfirm({
-        kicker: 'Sample family',
-        title: 'Load the Whitmore family?',
-        body: (
-          <p style={{ margin: 0 }}>
-            This replaces the tree currently in your browser with the sample family.
-          </p>
-        ),
-        confirmLabel: 'Load sample',
+        kicker: t.confirm.sampleKicker,
+        title: t.confirm.sampleTitle,
+        body: <p style={{ margin: 0 }}>{t.confirm.sampleBody}</p>,
+        confirmLabel: t.confirm.sampleConfirm,
         onConfirm: run,
       })
     } else run()
@@ -271,22 +279,21 @@ export default function App() {
 
   const clearAll = () => {
     setConfirm({
-      kicker: 'Start over',
-      title: 'Remove everyone from the tree?',
+      kicker: t.confirm.clearKicker,
+      title: t.confirm.clearTitle,
       body: (
         <p style={{ margin: 0 }}>
-          All <strong>{people.length}</strong> {people.length === 1 ? 'person' : 'people'} will be
-          removed from this browser. Export first if you’d like a copy.
+          {people.length === 1 ? t.confirm.clearBodyOne : tr('confirm.clearBody', { count: localizeNumber(people.length, lang) })}
         </p>
       ),
-      confirmLabel: 'Clear everything',
+      confirmLabel: t.confirm.clearConfirm,
       danger: true,
       onConfirm: () => {
         setConfirm(null)
         setFirstRun(false)
         setSelectedId(null)
         setQuery('')
-        commit(emptyState(), 'The tree is empty again')
+        commit(emptyState(), t.messages.treeCleared)
       },
     })
   }
@@ -321,7 +328,7 @@ export default function App() {
   }
 
   const isSearching = query.trim().length > 0
-  const familyName = state.meta?.familyName || 'Our family'
+  const familyName = (isFa && state.meta?.familyNameFa) || state.meta?.familyName || t.defaultFamilyName
 
   return (
     <div className="app">
@@ -332,7 +339,7 @@ export default function App() {
           </div>
           <div className="brand-copy">
             <h1 className="brand-title">{familyName}</h1>
-            <p className="brand-sub">Kinship · Family tree</p>
+            <p className="brand-sub">{t.app.tagline}</p>
           </div>
         </div>
 
@@ -341,7 +348,7 @@ export default function App() {
           <input
             ref={searchRef}
             className="search-input"
-            placeholder="Search names, places, occupations…"
+            placeholder={t.app.searchPlaceholder}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -349,7 +356,7 @@ export default function App() {
             }}
             onFocus={() => setSearchOpen(true)}
             onBlur={() => setTimeout(() => setSearchOpen(false), 140)}
-            aria-label="Search family members"
+            aria-label={t.app.searchLabel}
           />
           {query && (
             <button
@@ -359,7 +366,7 @@ export default function App() {
                 setQuery('')
                 searchRef.current?.focus()
               }}
-              aria-label="Clear search"
+              aria-label={t.app.clearSearch}
             >
               <X size={14} />
             </button>
@@ -367,7 +374,7 @@ export default function App() {
           {searchOpen && isSearching && (
             <div className="search-results" role="listbox">
               {searchResults.length === 0 ? (
-                <div className="search-empty">No one matches “{query.trim()}”.</div>
+                <div className="search-empty">{tr('app.noMatches', { q: query.trim() })}</div>
               ) : (
                 searchResults.map((p) => (
                   <button
@@ -386,15 +393,15 @@ export default function App() {
                       <img src={p.photo} alt="" />
                     ) : (
                       <span className="mini-avatar" style={{ display: 'grid', placeItems: 'center', fontSize: 12 }}>
-                        {initials(p)}
+                        {initials(p, lang)}
                       </span>
                     )}
                     <span>
                       <span className="search-result-name" style={{ display: 'block' }}>
-                        {fullName(p)}
+                        {fullName(p, lang)}
                       </span>
                       <span className="search-result-meta">
-                        {[lifespan(p), p.occupation].filter(Boolean).join(' · ') || 'Family member'}
+                        {[lifespan(p, lang), personText(p, 'occupation', lang)].filter(Boolean).join(' · ') || t.app.familyMember}
                       </span>
                     </span>
                   </button>
@@ -405,14 +412,23 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
-          <button type="button" className="icon-btn" title="Export family tree" aria-label="Export family tree" onClick={exportData}>
+          <button
+            type="button"
+            className="icon-btn lang-btn"
+            title={t.app.language}
+            aria-label={t.app.language}
+            onClick={() => setLang(isFa ? 'en' : 'fa')}
+          >
+            <span className="lang-text">{isFa ? 'EN' : 'فا'}</span>
+          </button>
+          <button type="button" className="icon-btn" title={t.app.export} aria-label={t.app.export} onClick={exportData}>
             <Download size={17} />
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="Import family tree"
-            aria-label="Import family tree"
+            title={t.app.import}
+            aria-label={t.app.import}
             onClick={() => importRef.current?.click()}
           >
             <Upload size={17} />
@@ -430,15 +446,15 @@ export default function App() {
           <button
             type="button"
             className="icon-btn"
-            title="Load sample family"
-            aria-label="Load sample family"
+            title={t.app.loadSample}
+            aria-label={t.app.loadSample}
             onClick={loadSample}
           >
             <RotateCcw size={16} />
           </button>
           <button type="button" className="btn btn-primary" onClick={() => setForm({ mode: 'add' })}>
             <Plus size={17} />
-            <span className="btn-label">Add person</span>
+            <span className="btn-label">{t.app.addPerson}</span>
           </button>
         </div>
       </header>
@@ -450,27 +466,27 @@ export default function App() {
               <div className="empty-emblem">
                 <TreePine size={38} strokeWidth={1.6} />
               </div>
-              <p className="empty-kicker">Your family, remembered</p>
-              <h2 className="empty-title">Every family starts with one name.</h2>
+              <p className="empty-kicker">{t.empty.kicker}</p>
+              <h2 className="empty-title">{t.empty.title}</h2>
               <p className="empty-text">
-                Add the first person to begin your tree. Then link parents, spouses and children,
-                add photos, and watch the branches grow.
+                {t.empty.text}
               </p>
               <div className="empty-actions">
                 <button type="button" className="btn btn-primary" onClick={() => setForm({ mode: 'add' })}>
-                  <Plus size={17} /> Add the first person
+                  <Plus size={17} /> {t.empty.addFirst}
                 </button>
                 <button type="button" className="btn btn-soft" onClick={loadSample}>
-                  <Users size={16} /> Explore the sample family
+                  <Users size={16} /> {t.empty.sample}
                 </button>
               </div>
-              <p className="empty-foot">Everything is stored privately in this browser.</p>
+              <p className="empty-foot">{t.empty.foot}</p>
             </div>
           </div>
         ) : (
           <>
             <FamilyTree
               people={people}
+              lang={lang}
               selectedId={selectedId}
               matchedIds={matches}
               onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))}
@@ -481,8 +497,8 @@ export default function App() {
 
             {isSearching && (
               <div className="zoom-badge" style={{ left: 'auto', right: 20, bottom: 20 }}>
-                <strong>{matches.size}</strong>
-                <span>{matches.size === 1 ? 'match' : 'matches'}</span>
+                <strong>{localizeNumber(matches.size, lang)}</strong>
+                <span>{matches.size === 1 ? t.badge.oneMatch : tr('badge.matches', { count: localizeNumber(matches.size, lang) })}</span>
               </div>
             )}
 
@@ -490,20 +506,20 @@ export default function App() {
               <div className="hint-pill" style={{ bottom: 74 }}>
                 <Leaf size={14} />
                 <span>
-                  A sample family is loaded — explore, edit, or start fresh with <strong>Add person</strong>.
+                  {t.banner.text}
                 </span>
                 <button
                   type="button"
                   className="btn btn-soft btn-sm"
                   onClick={clearAll}
                 >
-                  Start fresh
+                  {t.banner.startFresh}
                 </button>
                 <button
                   type="button"
                   className="hint-close"
                   onClick={() => setFirstRun(false)}
-                  aria-label="Dismiss"
+                  aria-label={t.banner.dismiss}
                 >
                   <X size={13} />
                 </button>
@@ -515,6 +531,7 @@ export default function App() {
 
       {selected && !form && (
         <PersonDetail
+          lang={lang}
           person={selected}
           people={people}
           onClose={() => setSelectedId(null)}
@@ -528,6 +545,7 @@ export default function App() {
 
       {form && (
         <PersonForm
+          lang={lang}
           mode={form.mode}
           person={form.person}
           people={people}
@@ -544,6 +562,8 @@ export default function App() {
           title={confirm.title}
           confirmLabel={confirm.confirmLabel}
           danger={confirm.danger}
+          cancelLabel={t.common.cancel}
+          closeLabel={t.common.close}
           onConfirm={confirm.onConfirm}
           onClose={() => setConfirm(null)}
         >
@@ -552,11 +572,11 @@ export default function App() {
       )}
 
       <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.type === 'error' ? 'is-error' : ''}`}>
-            {t.type === 'error' ? <AlertTriangle size={15} /> : <Check size={15} />}
-            <span>{t.message}</span>
-            <button type="button" onClick={() => dismissToast(t.id)} aria-label="Dismiss">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast ${toast.type === 'error' ? 'is-error' : ''}`}>
+            {toast.type === 'error' ? <AlertTriangle size={15} /> : <Check size={15} />}
+            <span>{toast.message}</span>
+            <button type="button" onClick={() => dismissToast(toast.id)} aria-label={t.common.close}>
               <X size={12} />
             </button>
           </div>

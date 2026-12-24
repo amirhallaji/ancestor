@@ -6,7 +6,8 @@ export default function ConfirmDialog({
   kicker,
   children,
   confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  cancelLabel,
+  closeLabel = 'Close',
   danger = false,
   onConfirm,
   onClose,
@@ -42,7 +43,7 @@ export default function ConfirmDialog({
               {title}
             </h2>
           </div>
-          <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={closeLabel}>
             <X size={18} />
           </button>
         </div>

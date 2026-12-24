@@ -13,13 +13,18 @@ export function sanitizeFields(f = {}) {
   return {
     firstName: clean(f.firstName),
     lastName: clean(f.lastName),
+    firstNameFa: clean(f.firstNameFa),
+    lastNameFa: clean(f.lastNameFa),
     gender: GENDERS.includes(f.gender) ? f.gender : '',
     birthDate: dateStr(f.birthDate),
     deathDate: dateStr(f.deathDate),
     birthPlace: clean(f.birthPlace),
+    birthPlaceFa: clean(f.birthPlaceFa),
     occupation: clean(f.occupation),
+    occupationFa: clean(f.occupationFa),
     photo: typeof f.photo === 'string' ? f.photo : '',
     bio: clean(f.bio),
+    bioFa: clean(f.bioFa),
   }
 }
 
