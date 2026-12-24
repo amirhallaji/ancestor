@@ -73,6 +73,8 @@ export function normalizeState(raw) {
     meta: {
       familyName: str(raw.meta?.familyName),
       familyNameFa: str(raw.meta?.familyNameFa),
+      isSample: raw.meta?.isSample === true,
+      sampleDismissed: raw.meta?.sampleDismissed === true,
     },
   }
 }

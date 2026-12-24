@@ -10,6 +10,8 @@ const FIT_SIDE = 28
 const FIT_TOP = 18
 const FIT_BOTTOM = 44
 const FIT_BOTTOM_BANNER = 82
+const COMPACT_WIDTH = 600
+const COMPACT_MIN_CARD = 120
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
@@ -132,6 +134,14 @@ export default function FamilyTree({
     }
   }
 
+  const compactView = () => {
+    const b = layoutRef.current.bounds
+    const { w, h } = sizeRef.current
+    if (!b.width || !w || !h) return null
+    const k = clamp(COMPACT_MIN_CARD / CARD_W, MIN_SCALE, 1)
+    return { k, x: w / 2 - (b.width / 2) * k, y: h / 2 - (b.height / 2) * k }
+  }
+
   const focusOn = (id, k) => {
     const node = layoutRef.current.nodes.find((n) => n.id === id)
     const { w, h } = sizeRef.current
@@ -146,7 +156,9 @@ export default function FamilyTree({
   useEffect(() => {
     if (initializedRef.current || !size.w || !size.h || !layout.bounds.width) return
     initializedRef.current = true
-    fitView(false)
+    const initial = size.w <= COMPACT_WIDTH ? compactView() : null
+    if (initial) setView(initial)
+    else fitView(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.w, size.h, layout.bounds.width])
 

@@ -1,6 +1,10 @@
 # Kinship — Family Tree
 
+**Try it live at [amirhallaji.com/ancestor](https://amirhallaji.com/ancestor).**
+
 A quiet, warm place to keep your family tree. Add people, link parents, spouses and children, attach photos, and watch the branches grow.
+
+Build the tree of your own family — every grandparent, cousin and great-aunt — and keep it privately in your browser, ready to print or share. Start with the sample family, then clear it and begin with a single name.
 
 ## Run it
 
@@ -26,7 +30,7 @@ npm run lint      # oxlint
 - **Details** — first and last name, gender, date of birth, date of passing, birthplace, occupation and a short story.
 - **Search** — search by name, place, occupation, dates or story text; matches are highlighted on the tree.
 - **Export** — open the export dialog from the header to save the tree as a full-quality PNG, scalable SVG, print-ready PDF, JPEG or WebP, with 1×–4× resolution, image quality, a warm-paper or transparent background, and an optional family-name heading. Export the whole tree to a JSON backup (photos included) and import it back; import validates and normalizes the file.
-- **Sample family** — a 14-person Whitmore family is loaded on first visit so the tree is never blank; start fresh with one click.
+- **Sample family** — a 14-person Whitmore family is loaded on first visit so the tree is never blank. A notice makes it clear this is a sample, with one click to clear it and start your own tree.
 
 ## Storage
 

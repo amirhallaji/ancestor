@@ -12,6 +12,7 @@ import {
   Check,
   AlertTriangle,
   Leaf,
+  Menu,
 } from 'lucide-react'
 import FamilyTree from './components/FamilyTree.jsx'
 import PersonDetail from './components/PersonDetail.jsx'
@@ -37,13 +38,13 @@ export default function App() {
 function Shell() {
   const { lang, isFa, t, setLang } = useDictionary()
   const [state, setState] = useState(null)
-  const [firstRun, setFirstRun] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [form, setForm] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [exportOpen, setExportOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [toasts, setToasts] = useState([])
   const importRef = useRef(null)
   const searchRef = useRef(null)
@@ -54,10 +55,9 @@ function Shell() {
 
   useEffect(() => {
     let alive = true
-    loadState().then(({ state: loaded, firstRun: fr }) => {
+    loadState().then(({ state: loaded }) => {
       if (!alive) return
       setState(loaded)
-      setFirstRun(fr)
     })
     return () => {
       alive = false
@@ -247,7 +247,6 @@ function Shell() {
       setConfirm(null)
       setSelectedId(null)
       setQuery('')
-      setFirstRun(false)
       commit(createSampleState(), t.messages.sampleLoaded)
     }
     if (people.length) {
@@ -261,20 +260,14 @@ function Shell() {
     } else run()
   }
 
-  const clearAll = () => {
+  const startOwnTree = () => {
     setConfirm({
-      kicker: t.confirm.clearKicker,
-      title: t.confirm.clearTitle,
-      body: (
-        <p style={{ margin: 0 }}>
-          {people.length === 1 ? t.confirm.clearBodyOne : tr('confirm.clearBody', { count: localizeNumber(people.length, lang) })}
-        </p>
-      ),
-      confirmLabel: t.confirm.clearConfirm,
-      danger: true,
+      kicker: t.confirm.ownKicker,
+      title: t.confirm.ownTitle,
+      body: <p style={{ margin: 0 }}>{t.confirm.ownBody}</p>,
+      confirmLabel: t.confirm.ownConfirm,
       onConfirm: () => {
         setConfirm(null)
-        setFirstRun(false)
         setSelectedId(null)
         setQuery('')
         commit(emptyState(), t.messages.treeCleared)
@@ -296,11 +289,19 @@ function Shell() {
       e.preventDefault()
       searchRef.current?.focus()
     }
+    if (e.key === 'Escape') setMenuOpen(false)
   }
 
   useEffect(() => {
+    const onPointerDown = (e) => {
+      if (!e.target.closest('.topbar-menu')) setMenuOpen(false)
+    }
     window.addEventListener('keydown', onKeyDownGlobal)
-    return () => window.removeEventListener('keydown', onKeyDownGlobal)
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDownGlobal)
+      window.removeEventListener('pointerdown', onPointerDown)
+    }
   }, [])
 
   if (!state) {
@@ -312,7 +313,14 @@ function Shell() {
   }
 
   const isSearching = query.trim().length > 0
-  const familyName = (isFa && state.meta?.familyNameFa) || state.meta?.familyName || t.defaultFamilyName
+  const meta = state.meta || {}
+  const familyName = (isFa && meta.familyNameFa) || meta.familyName || t.defaultFamilyName
+  const showSampleNotice = meta.isSample === true && people.length > 0 && !meta.sampleDismissed
+
+  const dismissSampleNotice = () => {
+    const next = { ...state, meta: { ...meta, sampleDismissed: true } }
+    commit(next)
+  }
 
   return (
     <div className="app">
@@ -396,27 +404,6 @@ function Shell() {
         </div>
 
         <div className="topbar-actions">
-          <button
-            type="button"
-            className="icon-btn lang-btn"
-            title={t.app.language}
-            aria-label={t.app.language}
-            onClick={() => setLang(isFa ? 'en' : 'fa')}
-          >
-            <span className="lang-text">{isFa ? 'EN' : 'فا'}</span>
-          </button>
-          <button type="button" className="icon-btn" title={t.app.export} aria-label={t.app.export} onClick={() => setExportOpen(true)}>
-            <Download size={17} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title={t.app.import}
-            aria-label={t.app.import}
-            onClick={() => importRef.current?.click()}
-          >
-            <Upload size={17} />
-          </button>
           <input
             ref={importRef}
             type="file"
@@ -429,13 +416,105 @@ function Shell() {
           />
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn lang-btn topbar-secondary"
+            title={t.app.language}
+            aria-label={t.app.language}
+            onClick={() => setLang(isFa ? 'en' : 'fa')}
+          >
+            <span className="lang-text">{isFa ? 'EN' : 'فا'}</span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn topbar-secondary"
+            title={t.app.export}
+            aria-label={t.app.export}
+            onClick={() => setExportOpen(true)}
+          >
+            <Download size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn topbar-secondary"
+            title={t.app.import}
+            aria-label={t.app.import}
+            onClick={() => importRef.current?.click()}
+          >
+            <Upload size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn topbar-secondary"
             title={t.app.loadSample}
             aria-label={t.app.loadSample}
             onClick={loadSample}
           >
             <RotateCcw size={16} />
           </button>
+          <div className="topbar-menu">
+            <button
+              type="button"
+              className={`icon-btn topbar-menu-btn${menuOpen ? ' is-open' : ''}`}
+              title={t.app.menu}
+              aria-label={t.app.menu}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <Menu size={19} />
+            </button>
+            {menuOpen && (
+              <div className="topbar-menu-list" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="topbar-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setLang(isFa ? 'en' : 'fa')
+                  }}
+                >
+                  <span className="lang-text">{isFa ? 'EN' : 'فا'}</span>
+                  <span>{t.app.language}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="topbar-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setExportOpen(true)
+                  }}
+                >
+                  <Download size={17} />
+                  <span>{t.app.export}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="topbar-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    importRef.current?.click()
+                  }}
+                >
+                  <Upload size={17} />
+                  <span>{t.app.import}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="topbar-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    loadSample()
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  <span>{t.app.loadSample}</span>
+                </button>
+              </div>
+            )}
+          </div>
           <button type="button" className="btn btn-primary" onClick={() => setForm({ mode: 'add' })}>
             <Plus size={17} />
             <span className="btn-label">{t.app.addPerson}</span>
@@ -476,7 +555,7 @@ function Shell() {
               onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))}
               onEdit={openEdit}
               onBackgroundClick={() => setSelectedId(null)}
-              banner={firstRun}
+              banner={showSampleNotice}
             />
 
             {isSearching && (
@@ -486,23 +565,19 @@ function Shell() {
               </div>
             )}
 
-            {firstRun && !selected && people.length > 0 && (
-              <div className="hint-pill" style={{ bottom: 74 }}>
-                <Leaf size={14} />
-                <span>
-                  {t.banner.text}
+            {showSampleNotice && (
+              <div className="sample-banner" role="status">
+                <span className="sample-banner-icon" aria-hidden="true">
+                  <Leaf size={16} />
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-soft btn-sm"
-                  onClick={clearAll}
-                >
+                <span className="sample-banner-text">{t.banner.text}</span>
+                <button type="button" className="btn btn-primary btn-sm sample-banner-action" onClick={startOwnTree}>
                   {t.banner.startFresh}
                 </button>
                 <button
                   type="button"
                   className="hint-close"
-                  onClick={() => setFirstRun(false)}
+                  onClick={dismissSampleNotice}
                   aria-label={t.banner.dismiss}
                 >
                   <X size={13} />

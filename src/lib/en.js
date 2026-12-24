@@ -11,6 +11,7 @@ export const en = {
     import: 'Import family tree',
     loadSample: 'Load sample family',
     language: 'Switch to Persian',
+    menu: 'Menu',
   },
   badge: {
     onePerson: '1 person',
@@ -162,6 +163,10 @@ export const en = {
     clearBodyOne: 'This one person will be removed from this browser. Export first if you’d like a copy.',
     clearBody: 'All {count} people will be removed from this browser. Export first if you’d like a copy.',
     clearConfirm: 'Clear everything',
+    ownKicker: 'Your own family tree',
+    ownTitle: 'Start building your own family tree?',
+    ownBody: 'The sample family will be cleared from this browser and replaced with an empty tree. You can then add your first family member.',
+    ownConfirm: 'Start my tree',
     removePerson: 'Remove person',
   },
   links: {
@@ -173,8 +178,8 @@ export const en = {
     children: '{count} children',
   },
   banner: {
-    text: 'A sample family is loaded — explore it, edit it, or start fresh.',
-    startFresh: 'Start fresh',
+    text: 'This is a sample family tree. Explore it as you like — or clear it and build your own.',
+    startFresh: 'Build my own',
     dismiss: 'Dismiss',
   },
   empty: {

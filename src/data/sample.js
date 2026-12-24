@@ -5,7 +5,7 @@ export const SCHEMA_VERSION = 2
 
 const id = (slug) => `p-${slug}`
 
-const META_SAMPLE = SAMPLE_NAMES
+const META_SAMPLE = { ...SAMPLE_NAMES, isSample: true }
 const META_EMPTY = EMPTY_NAMES
 
 const people = [
