@@ -6,21 +6,6 @@ A quiet, warm place to keep your family tree. Add people, link parents, spouses 
 
 Build the tree of your own family — every grandparent, cousin and great-aunt — and keep it privately in your browser, ready to print or share. Start with the sample family, then clear it and begin with a single name.
 
-## Run it
-
-```bash
-npm install
-npm run dev
-```
-
-Then open the URL Vite prints (usually http://localhost:5173).
-
-```bash
-npm run build     # production build into dist/
-npm run preview   # preview the production build
-npm run lint      # oxlint
-```
-
 ## What it does
 
 - **Interactive tree canvas** — people appear as photo cards laid out by generation. Drag to pan, scroll / pinch to zoom, use the +, − and fit buttons, and click a person to open their profile.
