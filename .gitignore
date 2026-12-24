@@ -25,3 +25,4 @@ dist-ssr
 
 # Family data: never commit
 data-unstructured.txt
+data-structured.json
