@@ -296,6 +296,22 @@ export function layoutTree(people) {
   return { nodes, blocks: outBlocks, edges, spouses, bounds, pad: PAD }
 }
 
+export function edgePath(edge) {
+  const { fromX, fromY, toX, toY, midY } = edge
+  const dx = toX - fromX
+  if (Math.abs(dx) < 1) return `M ${fromX} ${fromY} L ${fromX} ${toY}`
+  const dir = Math.sign(dx)
+  const rad = Math.min(18, Math.abs(midY - fromY), Math.abs(toY - midY), Math.abs(dx) / 2)
+  return [
+    `M ${fromX} ${fromY}`,
+    `L ${fromX} ${midY - rad}`,
+    `Q ${fromX} ${midY} ${fromX + dir * rad} ${midY}`,
+    `L ${toX - dir * rad} ${midY}`,
+    `Q ${toX} ${midY} ${toX} ${midY + rad}`,
+    `L ${toX} ${toY}`,
+  ].join(' ')
+}
+
 export function spouseLinks(blocks) {
   const pairs = []
   for (const b of blocks) {

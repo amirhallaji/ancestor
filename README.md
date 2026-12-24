@@ -25,7 +25,7 @@ npm run lint      # oxlint
 - **Photos** — upload a portrait (resized in the browser) or generate a soft illustrated portrait if you don't have one.
 - **Details** — first and last name, gender, date of birth, date of passing, birthplace, occupation and a short story.
 - **Search** — search by name, place, occupation, dates or story text; matches are highlighted on the tree.
-- **Backup** — export the whole tree to a JSON file (photos included) and import it back. Import validates and normalizes the file.
+- **Export** — open the export dialog from the header to save the tree as a full-quality PNG, scalable SVG, print-ready PDF, JPEG or WebP, with 1×–4× resolution, image quality, a warm-paper or transparent background, and an optional family-name heading. Export the whole tree to a JSON backup (photos included) and import it back; import validates and normalizes the file.
 - **Sample family** — a 14-person Whitmore family is loaded on first visit so the tree is never blank; start fresh with one click.
 
 ## Storage
@@ -42,10 +42,12 @@ src/
     FamilyTree.jsx        pan/zoom canvas, edges, cards, controls
     PersonDetail.jsx      profile drawer with facts, story, relations
     PersonForm.jsx        add/edit modal with photo picker and relation pickers
+    ExportDialog.jsx      format, resolution, quality and background export options
     ConfirmDialog.jsx     confirmations for delete / unlink / import / clear
   data/sample.js          sample family and empty state
   lib/
     layout.js             generation-aware tree layout engine
+    export.js             standalone SVG / raster / PDF export engine
     treeOps.js            add / update / delete / unlink with validation
     db.js                 IndexedDB load/save, import normalization
     format.js             names, dates, lifespans, relationship labels

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, Plus, Minus, Maximize2, Pencil } from 'lucide-react'
-import { CARD_W, CARD_H, layoutTree } from '../lib/layout.js'
+import { CARD_W, CARD_H, edgePath, layoutTree } from '../lib/layout.js'
 import { fullName, initials, lifespan, localizeNumber, personText } from '../lib/format.js'
 import { useDictionary, translate } from '../lib/i18n.js'
 
@@ -434,18 +434,3 @@ export default function FamilyTree({
   )
 }
 
-function edgePath(edge) {
-  const { fromX, fromY, toX, toY, midY } = edge
-  const dx = toX - fromX
-  if (Math.abs(dx) < 1) return `M ${fromX} ${fromY} L ${fromX} ${toY}`
-  const dir = Math.sign(dx)
-  const rad = Math.min(18, Math.abs(midY - fromY), Math.abs(toY - midY), Math.abs(dx) / 2)
-  return [
-    `M ${fromX} ${fromY}`,
-    `L ${fromX} ${midY - rad}`,
-    `Q ${fromX} ${midY} ${fromX + dir * rad} ${midY}`,
-    `L ${toX - dir * rad} ${midY}`,
-    `Q ${toX} ${midY} ${toX} ${midY + rad}`,
-    `L ${toX} ${toY}`,
-  ].join(' ')
-}

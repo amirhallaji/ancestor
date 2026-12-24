@@ -17,6 +17,7 @@ import FamilyTree from './components/FamilyTree.jsx'
 import PersonDetail from './components/PersonDetail.jsx'
 import PersonForm from './components/PersonForm.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
+import ExportDialog from './components/ExportDialog.jsx'
 import { loadState, saveState, normalizeState, emptyState, createSampleState } from './lib/db.js'
 import { addPerson, updatePerson, deletePerson, unlink, effectiveRels } from './lib/treeOps.js'
 import { fullName, initials, lifespan, relatedTo, relationLabel, localizeNumber, personText } from './lib/format.js'
@@ -42,6 +43,7 @@ function Shell() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [form, setForm] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [exportOpen, setExportOpen] = useState(false)
   const [toasts, setToasts] = useState([])
   const importRef = useRef(null)
   const searchRef = useRef(null)
@@ -209,24 +211,6 @@ function Shell() {
         commit(unlink(stateRef.current, personId, otherId, group), t.messages.linkRemoved)
       },
     })
-  }
-
-  const exportData = () => {
-    try {
-      const payload = JSON.stringify({ app: 'kinship', exportedAt: new Date().toISOString(), ...state }, null, 2)
-      const blob = new Blob([payload], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `family-tree-${new Date().toISOString().slice(0, 10)}.json`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-      pushToast(t.messages.exported)
-    } catch {
-      pushToast(t.messages.exportFailed, { type: 'error' })
-    }
   }
 
   const importFile = async (file) => {
@@ -421,7 +405,7 @@ function Shell() {
           >
             <span className="lang-text">{isFa ? 'EN' : 'فا'}</span>
           </button>
-          <button type="button" className="icon-btn" title={t.app.export} aria-label={t.app.export} onClick={exportData}>
+          <button type="button" className="icon-btn" title={t.app.export} aria-label={t.app.export} onClick={() => setExportOpen(true)}>
             <Download size={17} />
           </button>
           <button
@@ -569,6 +553,17 @@ function Shell() {
         >
           {confirm.body}
         </ConfirmDialog>
+      )}
+
+      {exportOpen && (
+        <ExportDialog
+          people={people}
+          state={state}
+          lang={lang}
+          familyName={familyName}
+          onToast={pushToast}
+          onClose={() => setExportOpen(false)}
+        />
       )}
 
       <div className="toasts" aria-live="polite">
